@@ -161,11 +161,23 @@ class AvatarService:
 
 avatar_service = AvatarService()
 
+_cleanup_interval_hours = (
+    Config.get_config("avatar_cache", "CLEANUP_INTERVAL_HOURS", 24) or 24
+)
+if _cleanup_interval_hours <= 0:
+    logger.warning(
+        "avatar_cache.CLEANUP_INTERVAL_HOURS 小于等于 0，已回退为默认值 24 小时",
+        "AvatarService",
+    )
+    _cleanup_interval_hours = 24
+
 
 @scheduler.scheduled_job(
-    "cron",
-    hour=4,
-    minute=30,
+    "interval",
+    hours=_cleanup_interval_hours,
+    id="avatar_cache_cleanup",
+    max_instances=1,
+    coalesce=True,
 )
 async def _run_avatar_cache_cleanup():
     await avatar_service._cleanup_cache()
